@@ -1,0 +1,62 @@
+{
+  "name": "dental-ai-calling-agent",
+  "version": "1.0.0",
+  "description": "AI Voice Receptionist for Dental Care Clinic — answers calls, books appointments in Hindi+English",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon --ignore 'data/*' --ignore 'recordings/*' --ignore 'sessions.json' server.js",
+    "tunnel": "node startTunnel.js",
+    "test:twilio": "node testTwilio.js",
+    "test:callMe": "node callMe.js",
+    "test:server": "node -e \"require('./server.js')\" && echo 'Server OK'",
+    "test:sheets": "node -e \"require('./sheets/googleSheets.js')\" && echo 'Sheets module OK'",
+    "logs": "type logs\\*.json 2>nul || echo No logs yet"
+  },
+  "keywords": [
+    "ai",
+    "dental",
+    "voice-agent",
+    "twilio",
+    "gpt4",
+    "hindi",
+    "appointment-booking"
+  ],
+  "author": "Dental Care Clinic",
+  "license": "ISC",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "axios": "^1.7.2",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "form-data": "^4.0.0",
+    "fs-extra": "^11.2.0",
+    "google-auth-library": "^9.11.0",
+    "googleapis": "^140.0.1",
+    "localtunnel": "^2.0.2",
+    "moment": "^2.30.1",
+    "multer": "^1.4.5-lts.1",
+    "node-cron": "^4.2.1",
+    "node-fetch": "^3.3.2",
+    "openai": "^4.52.7",
+    "twilio": "^5.2.3",
+    "uuid": "^10.0.0"
+  },
+  "devDependencies": {
+    "ngrok": "^5.0.0-beta.2",
+    "nodemon": "^3.1.14"
+  },
+  "nodemonConfig": {
+    "ignore": [
+      "sessions.json",
+      "data/",
+      "recordings/",
+      "logs/",
+      "*.json",
+      "*.mp3"
+    ]
+  }
+}

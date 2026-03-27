@@ -1,0 +1,22 @@
+# ─── Secrets ───────────────────────────────
+.env
+*.key
+*.pem
+google-credentials.json
+credentials.json
+sessions.json
+data/
+# ---------------------------------
+# ─── Node ──────────────────────────────────
+node_modules/
+npm-debug.log*
+
+# ─── Recordings & Logs (large files) ───────
+recordings/*.mp3
+recordings/*.wav
+logs/*.json
+logs/*.txt
+
+# ─── OS Files ──────────────────────────────
+.DS_Store
+Thumbs.db

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dental AI | Admin Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <span class="tooth-icon">🦷</span>
+                <h1>Dental AI</h1>
+            </div>
+            <nav>
+                <ul>
+                    <li class="active">📊 Overview</li>
+                    <li>📅 Appointments</li>
+                    <li>💬 Call Logs</li>
+                    <li>⚙️ Settings</li>
+                </ul>
+            </nav>
+            <div class="status-indicator">
+                <span class="dot pulse"></span>
+                <span>Diya is LIVE</span>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header>
+                <h2>Clinical Intelligence Dashboard</h2>
+                <div class="user-profile">
+                    <span>Admin</span>
+                </div>
+            </header>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Total Calls</h3>
+                    <p id="total-calls">--</p>
+                    <span class="trend up">+12% vs last week</span>
+                </div>
+                <div class="stat-card">
+                    <h3>Successful Bookings</h3>
+                    <p id="total-bookings">--</p>
+                    <span class="trend up">Excellent</span>
+                </div>
+                <div class="stat-card">
+                    <h3>AI Success Rate</h3>
+                    <p>94%</p>
+                    <span class="subtext">Gemini 1.5 Flash ♊</span>
+                </div>
+                <div class="stat-card marketing">
+                    <h3>Total Reviews Requested</h3>
+                    <p id="total-reviews">--</p>
+                    <span class="trend up">Growth Mode ON</span>
+                </div>
+            </div>
+
+            <!-- Phase 9: Emergency Alerts Section -->
+            <div id="crisis-alert-panel" class="crisis-alert-panel" style="display: none;">
+                <div class="crisis-header">
+                    <span class="pulse-red"></span>
+                    <h3>🚨 LIVE EMERGENCY DETECTED</h3>
+                </div>
+                <div id="crisis-info"></div>
+            </div>
+
+            <!-- Phase 13: Patient History Timeline Section -->
+            <section class="patient-history">
+                <div class="section-header">
+                    <h2>Patient Clinical Timeline (EHR)</h2>
+                    <div class="search-box">
+                        <input type="text" id="patient-search" placeholder="Search by Phone (e.g. 7413977291)">
+                        <button onclick="searchPatient()">Search History</button>
+                    </div>
+                </div>
+                <div id="history-results" class="history-list">
+                    <p class="placeholder">Search for a patient to view their clinical journey...</p>
+                </div>
+            </section>
+
+            <div class="charts-row">
+                <div class="chart-container">
+                    <h3>Appointment Categories</h3>
+                    <canvas id="categoryChart"></canvas>
+                </div>
+                <div class="recent-list">
+                    <h3>Recent Appointments</h3>
+                    <div id="booking-feed" class="booking-feed">
+                        <p class="loading">Fetching latest clinical data...</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="modal">
+        <div class="modal-content">
+            <h3>🔐 Clinical Access Required</h3>
+            <p>Please enter the admin password to view patient data.</p>
+            <input type="password" id="admin-pass" placeholder="Enter Password">
+            <button id="login-btn">Unlock Dashboard</button>
+            <p id="auth-error" class="error-msg"></p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
