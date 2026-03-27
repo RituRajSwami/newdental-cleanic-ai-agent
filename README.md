@@ -1,145 +1,56 @@
-# 🦷 Dental Care Clinic — AI Voice Receptionist
+# 🦷 Dental Clinic AI Agent — "Diya"
 
-An AI-powered calling agent that automatically answers patient calls, books appointments in Hindi + English, and saves data to Google Sheets in real time.
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![License](https://img.shields.io/badge/license-ISC-green)
 
----
-
-## 🏗️ System Architecture
-
-```
-Patient Call (+91 9217067013)
-         │
-         ▼
-    ┌─────────────┐
-    │   Twilio    │  ← Phone infrastructure
-    └──────┬──────┘
-           │
-           ▼
-    ┌─────────────┐
-    │  Express.js │  ← Node.js server (server.js)
-    └──────┬──────┘
-           │
-    ┌──────┴────────────────────────────────╗
-    │                                       │
-    ▼                                       ▼
-┌─────────┐                        ┌─────────────┐
-│ Whisper │ (Speech → Text)        │  GPT-4o     │ (AI Brain)
-└────┬────┘                        └──────┬──────┘
-     └───────────────────┬─────────────────┘
-                         │
-              ┌──────────┴──────────┐
-              │                     │
-              ▼                     ▼
-       ┌────────────┐      ┌──────────────┐
-       │ ElevenLabs │      │ Google Sheets│
-       │ (Voice)    │      │ (Storage)    │
-       └────────────┘      └──────────────┘
-```
+**Diya** is a clinical-grade AI Voice Receptionist designed for modern dental practices. Built with **Gemini 1.5 Flash**, she handles patient scheduling, emergency triage, and post-surgical care with human-like empathy in **Hinglish**.
 
 ---
 
-## ⚙️ Tech Stack
-
-| Component | Technology |
-|-----------|-----------|
-| Phone | Twilio |
-| Speech-to-Text | OpenAI Whisper |
-| AI Brain | GPT-4o |
-| Text-to-Speech | ElevenLabs (Hindi + English) |
-| Appointment Storage | Google Sheets API |
-| Backend | Node.js + Express |
+## 🚀 Clinical Features (Phases 1-13)
+- **🎙️ Real-time Voice AI**: Bilingual (Hindi/English) conversation with low-latency.
+- **📅 Smart Scheduling**: Syncs directly with Google Calendar and Sheets.
+- **🚑 Crisis Watch**: Detects dental emergencies and alerts the doctor instantly.
+- **🏥 Care Watch**: Automates post-surgical follow-up calls to patients.
+- **⭐ Growth Engine**: Automatically requests Google Reviews after successful visits.
+- **📊 Admin Dashboard**: Real-time clinical analytics and patient history (EHR).
 
 ---
 
-## 🚀 Quick Start
+## 🛠️ Production Setup (Phase 14)
 
-### 1. Install dependencies
-```bash
-npm install
+### 1. Environment Variables
+Create a `.env` file with the following credentials:
+```env
+# Twilio
+TWILIO_ACCOUNT_SID=your_sid
+TWILIO_AUTH_TOKEN=your_token
+TWILIO_PHONE_NUMBER=your_number
+
+# Gemini
+GEMINI_API_KEY=your_key
+
+# Google Clinic
+GOOGLE_SHEETS_SPREADSHEET_ID=your_id
+CALENDAR_ID=your_email
+
+# Clinic Rules
+DOCTOR_NAME="rajani swami"
+DOCTOR_PHONE="+917413977291"
+ADMIN_PASSWORD=SWAMIsaran
 ```
 
-### 2. Set up environment variables
-```bash
-cp .env.example .env
-# Fill in your API keys
-```
-
-### 3. Start the server
-```bash
-npm start
-```
-
-### 4. Expose locally (for development)
-```bash
-ngrok http 3000
-```
+### 2. Cloud Deployment (Render/Railway)
+1. **GitHub Sync**: Push this repository to your official GitHub account.
+2. **Launch Server**: Connect the repo to [Render](https://render.com) or [Railway](https://railway.app).
+3. **Set Environment**: Add all `.env` variables to the Cloud Provider's Dashboard.
+4. **Twilio Webhook**: Point your Twilio Phone Number's **Incoming Call Webhook** to:
+   `https://your-cloud-app.onrender.com/incoming-call`
 
 ---
 
-## 📁 Project Structure
+## 🤝 Contributing
+This project is open-sourced to help dental clinics globally automate their front-desk operations.
 
-```
-dental-ai-calling-agent/
-│
-├── server.js                    ← Main entry point
-├── services/
-│     ├── callHandler.js         ← Twilio webhook orchestrator
-│     ├── aiBrain.js             ← GPT-4o conversation engine
-│     ├── speechToText.js        ← Whisper transcription
-│     ├── textToSpeech.js        ← ElevenLabs voice synthesis
-│     └── appointmentService.js  ← Booking & validation logic
-│
-├── sheets/
-│     └── googleSheets.js        ← Real-time appointment storage
-│
-├── recordings/                  ← Call audio files
-├── logs/                        ← Conversation transcripts
-├── prompts/
-│     └── conversationPrompt.txt ← Diya's AI personality & rules
-│
-├── .env                         ← Secret keys (never commit!)
-├── .gitignore
-├── package.json
-└── README.md
-```
-
----
-
-## 🔑 Required API Keys
-
-| Service | Purpose | Get It |
-|---------|---------|--------|
-| Twilio | Phone calls | [twilio.com](https://twilio.com) |
-| OpenAI | GPT-4o + Whisper | [platform.openai.com](https://platform.openai.com) |
-| ElevenLabs | Hindi+English voice | [elevenlabs.io](https://elevenlabs.io) |
-| Google Cloud | Sheets API | [console.cloud.google.com](https://console.cloud.google.com) |
-
----
-
-## 🧪 Testing
-
-```bash
-# Test server health
-curl http://localhost:3000/
-
-# Simulate incoming call (via Twilio test credentials)
-npm run test:call
-```
-
----
-
-## 🔒 Security
-
-- All secrets stored in `.env` only
-- `.gitignore` prevents accidental commits
-- Production uses HTTPS (SSL)
-- Call recordings stored securely
-
----
-
-## 📞 Clinic Details
-
-- **Name:** Dental Care Clinic
-- **Phone:** +91 9217067013
-- **Hours:** Monday–Saturday, 9:00 AM – 8:00 PM
-- **AI Agent:** Diya (Hindi + English female voice)
+**Designed for:** Dr. Rajani Swami's Dental Care Clinic.
+**Lead AI Architect:** Antigravity AI.
