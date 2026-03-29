@@ -18,6 +18,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Try to fetch data with this password in header
         fetchStats(password);
+
+        // PHASE 14 FIX: Create singular interval for live polling (60s)
+        // This avoids the exponential recursion bug.
+        setInterval(() => fetchStats(password), 60000); 
     });
 });
 
@@ -42,8 +46,7 @@ async function fetchStats(password) {
         document.getElementById("auth-modal").style.display = "none";
         populateDashboard(data);
         
-        // Start live polling every 30 seconds
-        setInterval(() => fetchStats(password), 30000);
+        // PHASE 14 FIX: Polling is handled by the calling function, not recursively.
 
     } catch (error) {
         console.error("Dashboard fetch error:", error);

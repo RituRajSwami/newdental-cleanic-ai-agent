@@ -13,12 +13,25 @@
 
 const googleSheets = require("../sheets/googleSheets");
 
+// --- Phase 14: Analytics Cache (5-minute TTL) ---
+const CACHE_TTL = 5 * 60 * 1000;
+let statsCache = {
+  data: null,
+  lastFetched: 0
+};
+
 /**
  * getDashboardStats
  * Fetches data from Sheets and summarizes it for the UI.
  */
 async function getDashboardStats() {
-  console.log("📊 Aggregating clinical analytics...");
+  const now = Date.now();
+  if (statsCache.data && (now - statsCache.lastFetched < CACHE_TTL)) {
+    console.log("⚡ Fetching analytics from clinical cache...");
+    return statsCache.data;
+  }
+
+  console.log("📊 Aggregating clinical analytics from Google...");
   
   try {
     const rows = await googleSheets.getAppointments();
@@ -60,6 +73,9 @@ async function getDashboardStats() {
       else if (problem.includes("urgent") || problem.includes("emergency")) stats.categories["Emergency"]++;
       else stats.categories["Other"]++;
     });
+
+    statsCache.data = stats;
+    statsCache.lastFetched = now;
 
     return stats;
   } catch (error) {

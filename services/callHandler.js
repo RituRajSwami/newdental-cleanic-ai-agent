@@ -41,45 +41,122 @@ const CARE_PROMPT = fs.readFileSync(path.join(__dirname, "../prompts/carePrompt.
  */
 async function handleIncomingCall(req, res) {
   const callSid = req.body.CallSid;
-  const patientPhone = req.body.From;
-  console.log("📞 Incoming call received:", req.body);
+  console.log("📞 Incoming call received (IVR Phase):", req.body);
 
-  // Initialize a fresh AI memory session for this caller
+  const twiml = new VoiceResponse();
+  
+  /**
+   * PHASE 15: Multilingual IVR
+   * Instead of starting with an AI greeting, we let the user pick their language first.
+   */
+  const gather = twiml.gather({
+    action: "/handle-language-selection",
+    method: "POST",
+    numDigits: 1,
+    timeout: 5
+  });
+
+  gather.say({ voice: "Polly.Aditi", language: "hi-IN" }, 
+    "Welcome to Dental Care Clinic. For English, press 1. Hindi ke liye 2 dabayein.");
+
+  // If no digit is pressed
+  twiml.say({ voice: "Polly.Aditi", language: "hi-IN" }, "Shorry, I didn't get your input. Moving to standard mode.");
+  twiml.redirect("/handle-language-selection"); // Default to Hinglish
+
+  res.type("text/xml");
+  res.send(twiml.toString());
+}
+
+/**
+ * handleLanguageSelection
+ * POST /handle-language-selection
+ * Finalizes language and starts the AI receptionist greeting.
+ */
+async function handleLanguageSelection(req, res) {
+  const callSid = req.body.CallSid;
+  const digit = req.body.Digits;
+  const patientPhone = req.body.From;
+
+  // Initialize session
   aiBrain.initSession(callSid);
   const session = aiBrain.getSession(callSid);
 
-  // --- Phase 13: Clinical History Brain ---
+  // Set Language Preference
+  if (digit === "1") {
+    session.language = "english";
+    console.log("🇬🇧 Patient selected: ENGLISH");
+  } else if (digit === "2") {
+    session.language = "hindi";
+    console.log("🇮🇳 Patient selected: HINDI");
+  } else {
+    session.language = "hinglish"; // Default
+    console.log("🔄 No selection. Defaulting to: HINGLISH");
+  }
+
+  const twiml = new VoiceResponse();
   let welcomeText = "Welcome to the Dental Care Clinic. I am Diya, your clinical assistant. Main aapka appointment book karne mein help kar sakti hoon. Aapka naam kya hai? And what is the problem?";
-  
+
+  // --- Phase 13: Clinical History Brain ---
   try {
     const history = await googleSheets.getPatientHistory(patientPhone);
     if (history.appointments && history.appointments.length > 0) {
       const lastVisit = history.appointments[history.appointments.length - 1];
-      session.history = JSON.stringify(history); // Store for Gemini context
-      session.appointmentData.name = lastVisit.name; // Pre-fill name
+      session.history = JSON.stringify(history);
+      session.appointmentData.name = lastVisit.name;
 
-      welcomeText = `Namaste ${lastVisit.name}! Welcome back to Dental Care Clinic. I'm Diya. Pichli baar aap ${lastVisit.problem} ke liye aaye the. Aaj main aapki kya help kar sakti hoon?`;
+      if (session.language === "hindi") {
+        welcomeText = `Namaste ${lastVisit.name}! Dental Care Clinic mein swagat hai. Main Diya hoon. Pichli baar aap ${lastVisit.problem} ke liye aaye the. Aaj main aapki kya madad kar sakti hoon?`;
+      } else if (session.language === "english") {
+        welcomeText = `Hello ${lastVisit.name}! Welcome back to Dental Care Clinic. I am Diya. You visited us last time for ${lastVisit.problem}. How can I assist you today?`;
+      } else {
+        welcomeText = `Namaste ${lastVisit.name}! Welcome back to Dental Care Clinic. I'm Diya. Pichli baar aap ${lastVisit.problem} ke liye aaye the. Aaj main aapki kya help kar sakti hoon?`;
+      }
       console.log(`🧠 Recognized returning patient: ${lastVisit.name}`);
+      } else {
+        // First time patient greetings
+        if (session.language === "hindi") {
+          welcomeText = "Namaste! Dental Care Clinic mein swagat hai. Main Diya hoon. Aapka naam kya hai aur kya pareshani hai?";
+        } else if (session.language === "english") {
+          welcomeText = "Hello! Welcome to Dental Care Clinic. I am Diya, your clinical assistant. May I know your name and how I can help you today?";
+        }
+      }
+
+      const voice = session.language === "english" ? "Polly.Joanna" : "Polly.Aditi";
+      const langCode = session.language === "english" ? "en-US" : "hi-IN";
+
+      twiml.say({ voice, language: langCode }, welcomeText);
+      twiml.record({
+        action: "/handle-recording",
+        method: "POST",
+        maxLength: 15, // --- Phase 18 Mastery: 15s Clinical Patience ---
+        timeout: 3.0, 
+        trim: "trim-silence", 
+        playBeep: true,
+      });
+
+      res.type("text/xml").send(twiml.toString());
+      return; // --- Phase 18: One-Voice Return Guard ---
+
+  } catch (error) {
+    console.error("⚠️ History retrieval failed (Continuing with default):", error.message);
+    
+    // --- Phase 17 Professional Perfection: Zero-Drop Fallback ---
+    const voice = session.language === "english" ? "Polly.Joanna" : "Polly.Aditi";
+    const langCode = session.language === "english" ? "en-US" : "hi-IN";
+
+    if (!res.headersSent) {
+      twiml.say({ voice, language: langCode }, "Welcome to Dental Care Clinic. I am Diya. How can I help you today?");
+      twiml.record({
+        action: "/handle-recording",
+        method: "POST",
+        maxLength: 7, 
+        timeout: 3.0, 
+        trim: "trim-silence", 
+        playBeep: true,
+      });
+      res.type("text/xml").send(twiml.toString());
     }
-  } catch (err) {
-    console.error("⚠️ History retrieval failed:", err.message);
   }
-  // -----------------------------------------
-
-  const twiml = new VoiceResponse();
-  twiml.say({ voice: "Polly.Aditi", language: "hi-IN" }, welcomeText);
-
-  // Listen for patient's response using <Record> for Whisper STT
-  twiml.record({
-    action: "/handle-recording",
-    method: "POST",
-    maxLength: 10,
-    timeout: 3,
-    playBeep: true,
-  });
-
-  res.type("text/xml");
-  res.send(twiml.toString());
 }
 
 /**
@@ -135,17 +212,24 @@ async function handleRecording(req, res) {
 
     // 2 & 3. Process turn with Unified Gemini (STT + Brain)
     const session = aiBrain.getSession(callSid);
-    // Limit history to last 3 turns (6 messages) for maximum speed and context relevance
-    const recentHistory = session.messages.slice(-6);
-    console.log("🧠 Sending audio to Gemini service for STT and AI processing...");
-    const aiResponse = await geminiService.processVoiceTurn(audioFilePath, recentHistory, null, session.history);
+    // --- Phase 16 Diamond Shield: Unified Voice Turn ---
+    // Correcting Parameter Mismatch: We must use the LOCAL file path, not the Twilio URL.
+    const { aiResponse } = await geminiService.processVoiceTurn(
+       audioFilePath, // Use the local downloaded file path!
+       session.messages, // Use standard session messages
+       null, // Default system prompt
+       session.messages, // Past clinical context (from messages)
+       session.language // Selection: english/hindi/hinglish
+    );
+
     console.log("🤖 Gemini service returned AI response:", JSON.stringify(aiResponse, null, 2));
     
     // Store full AI response in session for Phase 7/9 branching
-    session.lastAiResponse = aiResponse;
+    session.lastAiResponse = aiResponse || { reply: "I'm sorry, can you repeat?", appointmentData: {} };
+
 
     // --- Phase 9: Emergency Crisis Alert ---
-    if (aiResponse.isEmergency) {
+    if (aiResponse && aiResponse.isEmergency) {
       console.log(`🚑 EMERGENCY DETECTED for patient: ${session.appointmentData.name || "Unknown"}`);
       try {
         await alertService.triggerDoctorAlert({
@@ -183,10 +267,13 @@ async function handleRecording(req, res) {
     session.language = aiResponse.language || "hinglish";
     session.bookingComplete = aiResponse.bookingComplete || false;
 
-    // 4. Generate AI Voice response (FASTER: Using Twilio Polly directly to avoid MP3 generation latency)
-    const replyText = aiResponse.reply || "Aapka booking process ho raha hai. Please wait.";
+    // 4. Generate AI Voice response
+    const replyText = aiResponse.reply || "I am processing your appointment. Please wait.";
+    const voice = session.language === "english" ? "Polly.Joanna" : "Polly.Aditi";
+    const langCode = session.language === "english" ? "en-US" : "hi-IN";
+
     twiml.say(
-      { voice: "Polly.Aditi", language: "hi-IN" },
+      { voice, language: langCode },
       replyText
     );
 
@@ -229,7 +316,7 @@ async function handleRecording(req, res) {
         // ---------------------------------
 
       // --- Phase 7: Calendar Management (Smart Logic) ---
-      const aiResponse = session.lastAiResponse; // Assuming we store it in session
+      let aiResponse = session.lastAiResponse; // Use existing variable instead of redefining
       
       if (aiResponse.isCancellation) {
           console.log(`🗑️ Processing CANCELLATION for ${session.appointmentData.name}...`);
@@ -261,27 +348,39 @@ async function handleRecording(req, res) {
       twiml.record({
         action: "/handle-recording",
         method: "POST",
-        maxLength: 10,
-        timeout: 3,
+        maxLength: 7,
+        timeout: 3.0,
+        trim: "trim-silence",
         playBeep: true,
       });
     }
 
-    // 5. Finalize TwiML
-    res.type("text/xml");
-    const xml = twiml.toString();
-    console.log("📤 Sending TwiML to Twilio:", xml);
-    return res.send(xml);
+    // 5. Finalize TwiML - SINGLE SEND PROTECTION
+    if (!res.headersSent) {
+      res.type("text/xml").send(twiml.toString());
+    }
 
-  } catch (error) {
-    console.error("❌ CRITICAL Error in handleRecording:", error);
+  } catch (err) {
+    console.error("🚨 DIAMOND SHIELD CRITICAL ERROR:", err.message);
     
-    const errorTwiml = new VoiceResponse();
-    errorTwiml.say({ voice: "Polly.Aditi", language: "hi-IN" }, "Ek technical problem aayi. Please wait.");
-    errorTwiml.hangup();
-
-    res.type("text/xml");
-    return res.send(errorTwiml.toString());
+    // --- Phase 16: Zero-Hangup Professional Fallback ---
+    const twiml = new VoiceResponse();
+    const fallbackMessage = "I am sorry, the line is a bit noisy. Main aapki baat sahi se samajh nahi paayi. Can you please repeat?";
+    
+    twiml.say({ voice: "Polly.Aditi", language: "hi-IN" }, fallbackMessage);
+    
+    // We REDIRECT back to recording instead of hanging up!
+    twiml.record({
+      action: "/handle-recording",
+      method: "POST",
+      maxLength: 7, 
+      timeout: 3.0, 
+      trim: "trim-silence", 
+      playBeep: true,
+    });
+    if (!res.headersSent) {
+      res.type("text/xml").send(twiml.toString());
+    }
   }
 }
 
@@ -333,8 +432,9 @@ async function handleFollowupGreeting(req, res) {
   twiml.record({
     action: "/handle-followup-recording",
     method: "POST",
-    maxLength: 10,
-    timeout: 3,
+    maxLength: 7,
+    timeout: 3.0, // Increased for clinical patience
+    trim: "trim-silence",
     playBeep: true,
   });
 
@@ -370,8 +470,8 @@ async function handleFollowupRecording(req, res) {
     response.data.pipe(writer);
     await new Promise((resolve, reject) => { writer.on('finish', resolve); writer.on('error', reject); });
 
-    // 2. Process with Gemini Care Mode
-    const aiResponse = await geminiService.processVoiceTurn(audioFilePath, session.messages, CARE_PROMPT, session.history);
+    // 2. Process with Gemini Care Mode (Fixing Parameter Mismatch: session.history -> session.messages)
+    const aiResponse = await geminiService.processVoiceTurn(audioFilePath, session.messages, CARE_PROMPT, session.messages);
     console.log("🏥 Care AI Response:", JSON.stringify(aiResponse));
 
     session.messages.push({ role: "assistant", content: JSON.stringify(aiResponse) });
@@ -406,7 +506,7 @@ async function handleFollowupRecording(req, res) {
 
       twiml.hangup();
     } else {
-      twiml.record({ action: "/handle-followup-recording", maxLength: 10 });
+      twiml.record({ action: "/handle-followup-recording", maxLength: 7, timeout: 3.0, trim: "trim-silence" });
     }
 
     res.type("text/xml").send(twiml.toString());
@@ -414,12 +514,15 @@ async function handleFollowupRecording(req, res) {
   } catch (err) {
     console.error("❌ Care Recording Error:", err.message);
     twiml.hangup();
-    res.type("text/xml").send(twiml.toString());
+    if (!res.headersSent) {
+      res.type("text/xml").send(twiml.toString());
+    }
   }
 }
 
 module.exports = {
   handleIncomingCall,
+  handleLanguageSelection, // PHASE 15: Added export
   handleRecording,
   handleCallRecording,
   handleCallStatus,

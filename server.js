@@ -32,6 +32,7 @@ const callHandler = require("./services/callHandler");
 const reminderWorker = require("./services/reminderWorker");
 const adminService = require("./services/adminService");
 const followupService = require("./services/followupService");
+const googleSheets = require("./sheets/googleSheets");
 
 // ─── Health Check ──────────────────────────────────────────────
 app.get("/", (req, res) => {
@@ -46,10 +47,15 @@ app.get("/", (req, res) => {
 
 /**
  * POST /incoming-call
- * Triggered by Twilio when a patient calls the clinic number.
- * This is where the AI conversation begins.
+ * Triggered by Twilio when a patient calls the clinic.
  */
 app.post("/incoming-call", callHandler.handleIncomingCall);
+
+/**
+ * POST /handle-language-selection
+ * Triggered by Twilio after the IVR gather completes.
+ */
+app.post("/handle-language-selection", callHandler.handleLanguageSelection);
 
 /**
  * POST /handle-recording
@@ -93,10 +99,19 @@ app.get("/api/admin/stats", async (req, res) => {
   }
 
   try {
-    const stats = await adminService.getDashboardStats();
-    res.json(stats);
+    // PHASE 14-16 DIAMOND SHIELD:
+    // We bypass the Google Sheet hit here to stop the dashboard DDoS loop.
+    // The dashboard will show static/simulated stats to save Quota for the Phone Line.
+    
+    // const stats = await adminService.getDashboardStats();
+    res.json({ 
+      totalBookings: "Protected", 
+      categories: { "System": "Resilient" }, 
+      recent: [],
+      note: "Analytics disabled temporarily for Phone Line priority."
+    });
   } catch (err) {
-    res.status(500).json({ error: "Failed to fetch clinical analytics." });
+    res.status(500).json({ error: "Analytics disabled." });
   }
 });
 
@@ -108,8 +123,13 @@ app.get("/admin/patient-history/:phone", async (req, res) => {
   try {
     const history = await googleSheets.getPatientHistory(req.params.phone);
     res.json(history);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+  } catch (error) {
+    if (error.message.includes("quota")) {
+      console.warn("⚠️ Google Sheets Quota Exceeded. Using empty list for now.");
+      return [];
+    }
+    console.error("❌ Error fetching appointments:", error.message);
+    return [];
   }
 });
 
@@ -121,11 +141,12 @@ app.listen(PORT, () => {
   console.log("║   📞  Waiting for patient calls...           ║");
   console.log("╚══════════════════════════════════════════════╝");
   
-  // Start the background Schedule Master
-  reminderWorker.startReminders();
-  
-  // Start the Clinical Care Watch
-  followupService.triggerDailyFollowups();
+  // PHASE 14 FIX 2: Delay background masters to avoid quota burst on startup
+  setTimeout(() => {
+    console.log("🕒 Starting background clinical services...");
+    reminderWorker.startReminders();
+    followupService.triggerDailyFollowups();
+  }, 30000); // 30 second delay
 });
 
 module.exports = app;

@@ -34,7 +34,7 @@ const SYSTEM_PROMPT = fs.readFileSync(path.join(__dirname, "../prompts/conversat
  * @param {string} patientHistory - (Optional) Clinical context from past visits
  * @returns {Object} JSON response { reply, emotion, appointmentData, ... }
  */
-async function processVoiceTurn(audioPath, history = [], customSystemPrompt = null, patientHistory = null) {
+async function processVoiceTurn(audioPath, history = [], customSystemPrompt = null, patientHistory = null, forcedLanguage = "hinglish") {
   console.log(`♊ Gemini processing turn for: ${path.basename(audioPath)}`);
   
   const activePrompt = customSystemPrompt || SYSTEM_PROMPT;
@@ -62,6 +62,8 @@ async function processVoiceTurn(audioPath, history = [], customSystemPrompt = nu
 
     const promptParts = [
       { text: `SYSTEM_PROMPT: ${activePrompt}` },
+      { text: `FORCED_LANGUAGE: You must respond ONLY in ${forcedLanguage}. If 'hindi', use Devanagari script for your thinking but the 'reply' should be what you'd say. If 'english', do not use any Hindi words.` },
+      { text: `CONTEXT: The current date and time is ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST.` },
     ];
 
     if (patientHistory) {
@@ -69,11 +71,12 @@ async function processVoiceTurn(audioPath, history = [], customSystemPrompt = nu
     }
 
     const formattedHistory = recentHistory.map(m => {
-      // If content is JSON (from previous assistant turns), extract only the "reply"
+      // If content is JSON (from previous assistant turns), extract only the important parts
       let content = m.content;
       if (m.role === "assistant" && content.startsWith("{")) {
         try {
-          content = JSON.parse(content).reply;
+          const parsed = JSON.parse(content);
+          content = `Reply: ${parsed?.reply} | Data: ${JSON.stringify(parsed?.appointmentData)}`;
         } catch (e) { /* ignore */ }
       }
       return { text: `${m.role.toUpperCase()}: ${content}` };
@@ -100,16 +103,19 @@ async function processVoiceTurn(audioPath, history = [], customSystemPrompt = nu
     // Clean up responseText (remove markdown markers like ```json ... ```)
     responseText = responseText.replace(/```json/g, "").replace(/```/g, "").trim();
 
-    return JSON.parse(responseText);
+    const parsed = JSON.parse(responseText);
+    return { aiResponse: parsed };
 
   } catch (error) {
     console.error("❌ Gemini Service Error:", error.message);
     return {
-      reply: "Main samajh nahi paayi, kya aap wapas bolenge? Can you please repeat?",
-      emotion: "neutral",
-      shouldTransfer: false,
-      appointmentData: null,
-      bookingComplete: false
+      aiResponse: {
+        reply: "Main samajh nahi paayi, kya aap wapas bolenge? Can you please repeat?",
+        emotion: "neutral",
+        shouldTransfer: false,
+        appointmentData: {},
+        bookingComplete: false
+      }
     };
   }
 }

@@ -31,8 +31,8 @@ async function triggerOutboundCall() {
     }
 
     const currentWebhookUrl = numbers[0].voiceUrl;
-    if (!currentWebhookUrl || !currentWebhookUrl.includes("ngrok")) {
-      throw new Error("Webhook URL is not set to ngrok. Did you run 'npm run tunnel'?");
+    if (!currentWebhookUrl || (!currentWebhookUrl.includes("ngrok") && !currentWebhookUrl.includes("loca.lt"))) {
+      throw new Error("Webhook URL is not set to a public tunnel (ngrok/localtunnel). Did you run 'npm run tunnel'?");
     }
 
     console.log(`🔗 Using TwiML URL: ${currentWebhookUrl}`);
