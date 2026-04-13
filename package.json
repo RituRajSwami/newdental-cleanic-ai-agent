@@ -9,6 +9,7 @@
     "tunnel": "node startTunnel.js",
     "test:twilio": "node testTwilio.js",
     "test:callMe": "node callMe.js",
+    "test:error": "node testErrorCall.js",
     "test:server": "node -e \"require('./server.js')\" && echo 'Server OK'",
     "test:sheets": "node -e \"require('./sheets/googleSheets.js')\" && echo 'Sheets module OK'",
     "logs": "type logs\\*.json 2>nul || echo No logs yet"

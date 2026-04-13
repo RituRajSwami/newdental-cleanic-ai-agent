@@ -21,16 +21,23 @@ const ELEVENLABS_API_URL = "https://api.elevenlabs.io/v1/text-to-speech";
 /**
  * synthesizeSpeech
  * Converts text to audio using ElevenLabs API.
+ * Falls back gracefully if credentials are missing.
  *
  * @param {string} text - Text to convert to speech
  * @param {string} outputPath - Where to save the audio file
- * @returns {string} Path to the generated audio file
+ * @returns {string} Path to the generated audio file or null if credentials missing
  */
 async function synthesizeSpeech(text, outputPath) {
   console.log(`🔊 Synthesizing speech for: "${text.substring(0, 50)}..."`);
 
   const voiceId = process.env.ELEVENLABS_VOICE_ID;
   const apiKey = process.env.ELEVENLABS_API_KEY;
+
+  // Check if credentials are missing or are placeholders
+  if (!voiceId || voiceId.startsWith("your_") || !apiKey || apiKey.startsWith("your_") || !apiKey.startsWith("sk_")) {
+    console.warn("⚠️  ElevenLabs credentials missing. TTS disabled. Using Twilio native speech instead.");
+    return null; // Signal to use native Twilio TTS
+  }
 
   try {
     const response = await axios.post(
@@ -52,6 +59,7 @@ async function synthesizeSpeech(text, outputPath) {
           Accept: "audio/mpeg",
         },
         responseType: "arraybuffer",
+        timeout: 10000,
       }
     );
 
@@ -60,7 +68,8 @@ async function synthesizeSpeech(text, outputPath) {
     return outputPath;
   } catch (error) {
     console.error("❌ ElevenLabs TTS error:", error.message);
-    throw error;
+    console.warn("⚠️  Falling back to Twilio native speech synthesis.");
+    return null; // Use Twilio fallback
   }
 }
 

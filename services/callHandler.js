@@ -30,6 +30,8 @@ const googleSheets = require("../sheets/googleSheets");
 const calendarService = require("./calendarService");
 const alertService = require("./alertService");
 const summaryService = require("./summaryService");
+const fallbackModeService = require("./fallbackModeService");
+const optimizedSpeechPipeline = require("./optimizedSpeechPipeline");
 
 // Phase 12: Care Mode Prompt
 const CARE_PROMPT = fs.readFileSync(path.join(__dirname, "../prompts/carePrompt.txt"), "utf8");
@@ -210,19 +212,36 @@ async function handleRecording(req, res) {
 
     console.log("✅ Audio downloaded to:", audioFilePath);
 
-    // 2 & 3. Process turn with Unified Gemini (STT + Brain)
+    // 2 & 3. OPTIMIZED SPEECH PROCESSING
     const session = aiBrain.getSession(callSid);
-    // --- Phase 16 Diamond Shield: Unified Voice Turn ---
-    // Correcting Parameter Mismatch: We must use the LOCAL file path, not the Twilio URL.
-    const { aiResponse } = await geminiService.processVoiceTurn(
-       audioFilePath, // Use the local downloaded file path!
-       session.messages, // Use standard session messages
-       null, // Default system prompt
-       session.messages, // Past clinical context (from messages)
-       session.language // Selection: english/hindi/hinglish
-    );
+    let aiResponse;
+    let processingTime = 0;
 
-    console.log("🤖 Gemini service returned AI response:", JSON.stringify(aiResponse, null, 2));
+    try {
+      console.log("⚡ Using OPTIMIZED speech processing pipeline...");
+      
+      const speedResult = await optimizedSpeechPipeline.optimizedProcessVoiceTurn(
+        audioFilePath,
+        session.language || "hinglish",
+        true // fastMode = true for fastest processing
+      );
+      
+      aiResponse = speedResult.aiResponse;
+      processingTime = speedResult.processingTime;
+      
+      console.log(`⚡ Speech processed in ${processingTime}ms (cached: ${speedResult.cached})`);
+      console.log(`📊 Transcription: "${speedResult.transcription.substring(0, 50)}..."`);
+      console.log(`😊 Sentiment: ${speedResult.sentiment}`);
+      
+    } catch (error) {
+      console.error("❌ Optimized processing failed:", error.message);
+      console.log("🔄 Falling back to mock mode...");
+      const mockResult = await fallbackModeService.getMockAIResponse("", session.language);
+      aiResponse = mockResult;
+    }
+
+    console.log("🤖 AI response:", JSON.stringify(aiResponse, null, 2));
+    console.log(`⏱️  Total processing time: ${processingTime}ms`);
     
     // Store full AI response in session for Phase 7/9 branching
     session.lastAiResponse = aiResponse || { reply: "I'm sorry, can you repeat?", appointmentData: {} };

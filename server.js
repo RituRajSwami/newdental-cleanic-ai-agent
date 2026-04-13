@@ -33,6 +33,10 @@ const reminderWorker = require("./services/reminderWorker");
 const adminService = require("./services/adminService");
 const followupService = require("./services/followupService");
 const googleSheets = require("./sheets/googleSheets");
+const systemHealthCheck = require("./services/systemHealthCheck");
+
+// Run system health check on startup
+const healthStatus = systemHealthCheck.checkHealth();
 
 // ─── Health Check ──────────────────────────────────────────────
 app.get("/", (req, res) => {
@@ -40,6 +44,21 @@ app.get("/", (req, res) => {
     status: "✅ Dental AI Agent is LIVE",
     clinic: process.env.CLINIC_NAME || "Dental Care Clinic",
     time: new Date().toISOString(),
+  });
+});
+
+/**
+ * GET /health
+ * Comprehensive system diagnostics
+ */
+app.get("/health", (req, res) => {
+  res.json({
+    status: healthStatus.healthy ? "✅ OPERATIONAL" : "⚠️  DEGRADED",
+    critical_issues: healthStatus.issues,
+    warnings: healthStatus.warnings,
+    server_time: new Date().toISOString(),
+    uptime_seconds: process.uptime(),
+    environment: process.env.NODE_ENV || "development"
   });
 });
 
@@ -83,6 +102,33 @@ app.post("/call-status", callHandler.handleCallStatus);
  */
 app.post("/handle-followup", callHandler.handleFollowupGreeting);
 app.post("/handle-followup-recording", callHandler.handleFollowupRecording);
+
+// ─── Test: Error Call Scenario (Now with Recovery) ────────────────
+
+/**
+ * GET /error-call-test
+ * Previously cut calls on error. Now gracefully recovers and continues.
+ */
+app.get("/error-call-test", (req, res) => {
+  const VoiceResponse = require("twilio").twiml.VoiceResponse;
+  const errorRecoveryService = require("./services/errorRecoveryService");
+
+  // Simulate an error occurred
+  errorRecoveryService.logError({
+    callSid: "TEST-ERROR-SCENARIO",
+    errorType: "SIMULATED_ERROR",
+    message: "Testing error recovery mechanism",
+    severity: "warning"
+  });
+
+  // Get graceful fallback message
+  const errorMessage = errorRecoveryService.getErrorResponse("generic", "english");
+
+  // Create TwiML that continues the call instead of cutting it
+  const twiml = errorRecoveryService.createFallbackTwiML(VoiceResponse, errorMessage);
+
+  res.type("text/xml").send(twiml.toString());
+});
 
 // ─── Phase 8: Admin API ────────────────────────────────────────
 
